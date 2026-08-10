@@ -4,6 +4,7 @@ import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_controller.dart';
+import '../../../../cloud/api/backend_api_client.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -13,33 +14,58 @@ class ForgotPasswordScreen extends StatefulWidget {
 }
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
-  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _identifierController = TextEditingController();
+  bool _isLoading = false;
+  String? _errorMessage;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _identifierController.dispose();
     super.dispose();
   }
 
-  void _onSendResetLink() {
-    final email = _emailController.text.trim();
-    if (email.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please enter your email address'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+  Future<void> _onSendResetCode() async {
+    final identifier = _identifierController.text.trim();
+    if (identifier.isEmpty) {
+      setState(() => _errorMessage = 'Please enter your email or mobile number.');
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Password reset link sent to $email!'),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-    context.pop();
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    try {
+      final res = await BackendApiClient.instance.initiatePasswordReset(identifier);
+
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+
+      final devOtp = res['dev_otp'] as String?;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(devOtp != null
+              ? 'Reset code: $devOtp (Logged to otp_dev.log)'
+              : 'Reset code requested! Check otp_dev.log for code.'),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+
+      // Navigate to OTP verification screen
+      context.push('/verify-otp', extra: {
+        'identifier': identifier,
+        'dev_otp': devOtp,
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Unable to send reset code. Please try again.';
+      });
+    }
   }
 
   @override
@@ -92,7 +118,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  "Enter your email address below and we'll send you instructions to reset your password.",
+                  "Enter your registered email address or mobile number to receive a 6-digit reset code.",
                   style: TextStyle(
                     fontSize: 14,
                     color: textSecondary,
@@ -101,9 +127,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 ),
                 const SizedBox(height: 32),
 
-                // Email Address Input Field
+                // Identifier Input Field
                 Text(
-                  "EMAIL ADDRESS",
+                  "EMAIL OR MOBILE NUMBER",
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -116,15 +142,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                   child: Row(
                     children: [
-                      Icon(Icons.email_rounded, color: textSecondary, size: 20),
+                      Icon(Icons.contact_mail_rounded, color: textSecondary, size: 20),
                       const SizedBox(width: 12),
                       Expanded(
                         child: TextField(
-                          controller: _emailController,
+                          controller: _identifierController,
                           keyboardType: TextInputType.emailAddress,
                           style: TextStyle(color: textPrimary, fontSize: 14),
+                          onChanged: (_) {
+                            if (_errorMessage != null) setState(() => _errorMessage = null);
+                          },
                           decoration: InputDecoration(
-                            hintText: "user@example.com",
+                            hintText: "user@example.com or +60123456789",
                             hintStyle: TextStyle(color: textSecondary.withValues(alpha: 0.6), fontSize: 14),
                             border: InputBorder.none,
                           ),
@@ -133,23 +162,36 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ],
                   ),
                 ),
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    _errorMessage!,
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+                  ),
+                ],
                 const SizedBox(height: 32),
 
-                // Send Reset Link CTA Button
+                // Send Reset Code CTA Button
                 SizedBox(
                   width: double.infinity,
                   height: 52,
                   child: NeumorphicButtonWidget(
-                    onPressed: _onSendResetLink,
-                    child: const Center(
-                      child: Text(
-                        "Send Reset Link",
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                    onPressed: _isLoading ? null : _onSendResetCode,
+                    child: Center(
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                            )
+                          : const Text(
+                              "Send Reset Code",
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                     ),
                   ),
                 ),
