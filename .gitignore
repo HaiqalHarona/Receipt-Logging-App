@@ -57,6 +57,8 @@ artifacts/
 .dev.dart-define.json
 .staging.dart-define.json
 .prod.dart-define.json
+.*.dart-define.json
+*.dart-define.json
 
 # Android Keystore & Release Signing Secrets (TODO-35)
 **/key.properties
