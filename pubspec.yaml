@@ -72,6 +72,7 @@ dependency_overrides:
   win32: ^5.15.0
 
 dev_dependencies:
+  flutter_launcher_icons: ^0.14.3
   flutter_test:
     sdk: flutter
 
@@ -89,3 +90,10 @@ flutter:
     - docs/legal_docs/
     - assets/images/
   # Note: .env is excluded from release assets for security. Configure via --dart-define or --dart-define-from-file.
+
+flutter_launcher_icons:
+    android: "ic_launcher"
+    ios: false
+    image_path: "assets/images/logo.png"
+    adaptive_icon_background: "#FFFFFF" # or your brand canvas hex
+    adaptive_icon_foreground: "assets/images/logo.png"
